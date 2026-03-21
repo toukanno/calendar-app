@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カレンダーアプリ</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans',sans-serif;background:#f0f2f5;min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:20px}
+.app{max-width:480px;width:100%;background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.08);overflow:hidden}
+.header{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:18px;font-weight:600}
+.nav{display:flex;align-items:center;gap:12px}
+.nav button{background:rgba(255,255,255,.2);border:none;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;transition:background .2s}
+.nav button:hover{background:rgba(255,255,255,.35)}
+.month-label{font-size:16px;font-weight:500;min-width:140px;text-align:center}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);padding:12px 16px 4px;background:#fafafe}
+.weekdays span{text-align:center;font-size:12px;color:#94a3b8;font-weight:600}
+.days{display:grid;grid-template-columns:repeat(7,1fr);padding:4px 16px 16px;gap:4px}
+.day{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;cursor:pointer;font-size:14px;transition:all .15s;position:relative}
+.day:hover{background:#f1f5f9}
+.day.today{background:#6366f1;color:#fff;font-weight:700}
+.day.today:hover{background:#4f46e5}
+.day.other{color:#cbd5e1}
+.day.selected{outline:2px solid #6366f1;outline-offset:-2px}
+.day .dot{width:5px;height:5px;border-radius:50%;background:#f59e0b;position:absolute;bottom:6px}
+.day.today .dot{background:#fff}
+.events-panel{border-top:1px solid #e2e8f0;padding:16px 24px;max-height:260px;overflow-y:auto}
+.events-panel h3{font-size:14px;color:#64748b;margin-bottom:12px}
+.event-item{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border-radius:10px;margin-bottom:8px;border-left:3px solid #6366f1}
+.event-item span{font-size:14px;color:#334155}
+.event-item button{background:none;border:none;color:#ef4444;cursor:pointer;font-size:16px;padding:4px}
+.add-bar{display:flex;gap:8px;padding:12px 24px;border-top:1px solid #e2e8f0}
+.add-bar input{flex:1;padding:10px 14px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;transition:border .2s}
+.add-bar input:focus{border-color:#6366f1}
+.add-bar button{background:#6366f1;color:#fff;border:none;padding:10px 18px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;transition:background .2s}
+.add-bar button:hover{background:#4f46e5}
+.no-events{color:#94a3b8;font-size:13px;text-align:center;padding:12px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>カレンダー</h1>
+    <div class="nav">
+      <button onclick="changeMonth(-1)">&lt;</button>
+      <span class="month-label" id="monthLabel"></span>
+      <button onclick="changeMonth(1)">&gt;</button>
+    </div>
+  </div>
+  <div class="weekdays"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+  <div class="days" id="daysGrid"></div>
+  <div class="events-panel">
+    <h3 id="eventsTitle"></h3>
+    <div id="eventsList"></div>
+  </div>
+  <div class="add-bar">
+    <input type="text" id="eventInput" placeholder="予定を追加..." maxlength="50" onkeydown="if(event.key==='Enter')addEvent()">
+    <button onclick="addEvent()">追加</button>
+  </div>
+</div>
+<script>
+const MONTHS=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+let currentYear,currentMonth,selectedDate;
+const today=new Date();
+
+function getEvents(){return JSON.parse(localStorage.getItem('cal_events')||'{}');}
+function saveEvents(e){localStorage.setItem('cal_events',JSON.stringify(e));}
+function dateKey(y,m,d){return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+
+function init(){
+  currentYear=today.getFullYear();currentMonth=today.getMonth();
+  selectedDate=dateKey(currentYear,currentMonth,today.getDate());
+  render();
+}
+
+function changeMonth(delta){
+  currentMonth+=delta;
+  if(currentMonth>11){currentMonth=0;currentYear++;}
+  if(currentMonth<0){currentMonth=11;currentYear--;}
+  render();
+}
+
+function render(){
+  document.getElementById('monthLabel').textContent=`${currentYear}年 ${MONTHS[currentMonth]}`;
+  const grid=document.getElementById('daysGrid');
+  grid.innerHTML='';
+  const firstDay=new Date(currentYear,currentMonth,1).getDay();
+  const daysInMonth=new Date(currentYear,currentMonth+1,0).getDate();
+  const prevDays=new Date(currentYear,currentMonth,0).getDate();
+  const events=getEvents();
+  const todayKey=dateKey(today.getFullYear(),today.getMonth(),today.getDate());
+
+  for(let i=0;i<firstDay;i++){
+    const d=prevDays-firstDay+1+i;
+    const el=document.createElement('div');
+    el.className='day other';el.textContent=d;grid.appendChild(el);
+  }
+  for(let d=1;d<=daysInMonth;d++){
+    const key=dateKey(currentYear,currentMonth,d);
+    const el=document.createElement('div');
+    el.className='day';
+    if(key===todayKey)el.classList.add('today');
+    if(key===selectedDate)el.classList.add('selected');
+    el.textContent=d;
+    if(events[key]&&events[key].length){const dot=document.createElement('div');dot.className='dot';el.appendChild(dot);}
+    el.onclick=()=>{selectedDate=key;render();};
+    grid.appendChild(el);
+  }
+  const remaining=42-grid.children.length;
+  for(let d=1;d<=remaining;d++){
+    const el=document.createElement('div');el.className='day other';el.textContent=d;grid.appendChild(el);
+  }
+  renderEvents();
+}
+
+function renderEvents(){
+  const parts=selectedDate.split('-');
+  document.getElementById('eventsTitle').textContent=`${parseInt(parts[1])}月${parseInt(parts[2])}日の予定`;
+  const list=document.getElementById('eventsList');
+  const events=getEvents();
+  const items=events[selectedDate]||[];
+  if(!items.length){list.innerHTML='<div class="no-events">予定はありません</div>';return;}
+  list.innerHTML=items.map((e,i)=>`<div class="event-item"><span>${e}</span><button onclick="deleteEvent(${i})">&#10005;</button></div>`).join('');
+}
+
+function addEvent(){
+  const input=document.getElementById('eventInput');
+  const text=input.value.trim();
+  if(!text)return;
+  const events=getEvents();
+  if(!events[selectedDate])events[selectedDate]=[];
+  events[selectedDate].push(text);
+  saveEvents(events);input.value='';render();
+}
+
+function deleteEvent(idx){
+  const events=getEvents();
+  events[selectedDate].splice(idx,1);
+  if(!events[selectedDate].length)delete events[selectedDate];
+  saveEvents(events);render();
+}
+
+init();
+</script>
+</body>
+</html>
